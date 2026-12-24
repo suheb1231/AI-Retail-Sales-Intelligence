@@ -14,33 +14,53 @@
   <img src="https://img.shields.io/badge/Power%20BI-F4C952?style=flat-square&logoColor=black" alt="Power BI" />
 </p>
 
-<p align="center"><a href="#explore-the-data">Interactive demo</a> · <a href="#business-findings">Findings</a> · <a href="#system-design">Architecture</a> · <a href="#run-locally">Setup</a> · <a href="#verification">Tests</a></p>
+<p align="center">
+  <a href="#executive-overview">Overview</a> &nbsp;·&nbsp;
+  <a href="#product-profitability">Products</a> &nbsp;·&nbsp;
+  <a href="#order-review">Orders</a> &nbsp;·&nbsp;
+  <a href="#system-design">Architecture</a> &nbsp;·&nbsp;
+  <a href="#run-locally">Setup</a>
+</p>
 
-A retail manager needs to know where sales are losing money and which orders deserve a closer look. I built a reporting system that accepts order lines through a webhook, updates a Power BI report and emails a management summary at 9 AM India time.
+Which orders deserve a closer look, and where are discounts eating into profit? This project connects an order webhook to PostgreSQL, gives managers three Power BI views, and emails a daily sales brief at 09:00 IST.
 
-**The most actionable finding** was in Tables. Lines discounted by at least 30% lost 30,698.22 in total, more than offsetting the 12,972.74 earned on lines with smaller discounts.
+**[Power BI project](dashboard/Retail.pbip)** · **[Interactive HTML demo](docs/demo.html)** · **[n8n workflows](workflows/public/)**
+
+## Executive overview
+
+![Power BI executive overview showing net sales of 3.06M, profit of 438.47K, a 14.34% margin and 5,064 orders](docs/assets/overview.png)
+
+**West led regional profit at 164,748.45.** Technology earned an 18.30% margin, compared with 6.38% for Furniture. Use the region and category slicers in Power BI to see how the sales mix changes.
+
+> All three screenshots show the same PostgreSQL snapshot. It combines 5,009 historical orders from 2011–2014 with 55 test orders from December 2026. There are no records for 2015–2025. The 2026 figures demonstrate the automation and should be excluded from historical trend analysis.
+
+## Product profitability
+
+![Power BI product profitability showing 17 sub-categories, two discount bands and regional sales, profit and units](docs/assets/products.png)
+
+**The sales mix changes the story.** Phones lead the combined snapshot at about 99K in profit. In the historical data alone, Copiers lead at 55,617.82. Select a sub-category to see its regional breakdown, then compare the two discount bands.
+
+## Order review
+
+![Power BI order review with 497 flagged orders, 1,022 loss orders and 88 orders in both groups](docs/assets/orders.png)
+
+**88 orders were both unusual in value and unprofitable.** In Power BI, select **Review** under IQR Status and **Loss** under Profit Status. Start with the largest losses in the detail table. A flag alone does not establish a loss or fraud.
 
 ## Explore the data
 
-[![PostgreSQL export · Superstore dashboard preview showing sales, profit, monthly trends, region and category margins](docs/assets/overview.png)](docs/demo.html)
+The screenshots above come directly from Power BI Desktop. Select any image for a larger view. To interact with the data, choose a format below.
 
-**[Open the demo file](docs/demo.html)** · On GitHub, choose **Download raw file**, then open it in a browser. The self-contained HTML demo uses embedded aggregates and works offline. Select **2014 → West**, click a month, then compare the lowest-profit sub-categories with **East**.
-
-<details>
-<summary>View product profitability and order review</summary>
-
-![Profit by sub-category, region and discount](docs/assets/products.png)
-![Flagged orders and losses by region](docs/assets/orders.png)
-
-</details>
-
-**Export snapshot** · 5,064 orders across 10,049 lines including 55 test orders in December 2026. The charts show only recorded months. There are no records for 2015–2025. These previews were rendered from the PostgreSQL export. The order review flags 497 orders, including 88 at a loss. The historical findings below exclude the test orders and use separately calculated IQR thresholds. [Download the three-tab viewer](docs/viewer.html) and open it locally to load your own CSV. Use the [read-only export](docs/export_dashboard.sql) in pgAdmin and save the results with headers. The viewer reads files locally and resets on reload.
-
- The [Power BI project](dashboard/Retail.pbip) connects to PostgreSQL. Its three pages cover executive performance, product profitability and order review.
+| Format | How to use it |
+|---|---|
+| [Browser demo](docs/demo.html) | Download the raw HTML file and open it locally. Select a year and region to compare monthly sales and product profitability using embedded aggregates. |
+| [Three-page viewer](docs/viewer.html) | Download the HTML file, then load your own CSV with headers from the [read-only export](docs/export_dashboard.sql). Data stays in your browser session. |
+| [Power BI Desktop](dashboard/Retail.pbip) | Keep the report and semantic model folders together. Connect to PostgreSQL to use DirectQuery, slicers and cross-filtering. |
 
 ## Business findings
 
-Historical dataset · 2011–2014 · 9,994 line items · amounts in source units
+**Historical baseline** · 2011–2014 · 9,994 line items · 5,009 orders · amounts in source units
+
+The review below excludes all test orders. Recalculating the IQR thresholds on this smaller population gives 459 flags. The combined snapshot above has 497.
 
 | Question | Finding | Management action |
 |---|---|---|
@@ -54,13 +74,13 @@ The discount comparison alone cannot establish why those sales lost money. An un
 ## System design
 
 ```mermaid
-flowchart LR
+flowchart TD
   A["Order line"] --> B["n8n webhook"]
   B --> C{"Valid?"}
   C -->|No| D["Return validation result"]
   C -->|Yes| E[("PostgreSQL")]
   E --> F["Power BI DirectQuery"]
-  G["Daily at 09:00 IST"] --> H["Read sales view"]
+  G["Daily at 09:00 IST"] --> H["Read sales lines"]
   E --> H
   H --> I["FastAPI analysis"]
   I --> J["Check alert history"]
@@ -69,7 +89,7 @@ flowchart LR
   L -->|New flags| M[("Alert history")]
 ```
 
-The webhook and the report run independently. New orders can appear in an open Power BI page before the next daily email. A separate error workflow handles failed executions when configured.
+The webhook and scheduled report run independently. New orders can appear in an open Power BI page before the next daily email. A separate error workflow handles failed executions when configured.
 
 | Workflow | Nodes | Responsibility |
 |---|---:|---|
@@ -77,8 +97,7 @@ The webhook and the report run independently. New orders can appear in an open P
 | [Sales analytics](workflows/public/sales_analytics.json) | 10 | Calculate KPIs, identify new flags, generate commentary and deliver the report |
 | [Failure alerts](workflows/public/failure_alerts.json) | 2 | Send an email when a linked production workflow fails |
 
-<details>
-<summary><strong>How the metrics and alerts work</strong></summary>
+### How the metrics and alerts work
 
 - Sales and profit are sums of line amounts. The sales column already includes quantity.
 - Orders count distinct order IDs. An order can span multiple categories.
@@ -86,8 +105,6 @@ The webhook and the report run independently. New orders can appear in an open P
 - PostgreSQL totals each order before computing Q1 and Q3. Orders outside the interval from Q1 − 1.5 × IQR to Q3 + 1.5 × IQR are flagged for review. Fewer than five orders gives a small-sample status.
 - The alert history distinguishes a previously reported order from a newly flagged one. A first alert can refer to a historical order.
 - Python and SQL calculate the metrics. Qwen 2.5 1.5B runs locally through Ollama to draft commentary. Review AI recommendations against the numbers.
-
-</details>
 
 ## Verification
 
@@ -99,8 +116,7 @@ The webhook and the report run independently. New orders can appear in an open P
 
 **Test result** · The 50 synthetic orders added 500,000 in sales and 100,000 in profit. The open report updated automatically. These test totals describe a local automation run and are excluded from the historical findings.
 
-<details>
-<summary><strong>What was tested on Windows</strong></summary>
+### What was tested on Windows
 
 - A dry run returned a preview without writing a record. A conflicting order date was rejected.
 - A production webhook accepted test orders without the n8n editor open.
@@ -108,14 +124,11 @@ The webhook and the report run independently. New orders can appear in an open P
 - A short test schedule delivered an updated report by email. The schedule was returned to 9 AM.
 - The n8n SQLite snapshot passed its integrity check. Full n8n disaster recovery and unattended backup runs still need separate verification.
 
-</details>
-
 ## Run locally
 
 Start with the [offline demo](docs/demo.html) if you only want to explore the results. For the full setup, use a test environment and credentials you control.
 
-<details>
-<summary><strong>1 · Prepare Python and the data</strong></summary>
+### 1 · Prepare Python and the data
 
 Local development used Python 3.14.7 and PostgreSQL 18. Run from the repository root in PowerShell.
 
@@ -136,10 +149,7 @@ Use a unique integer row ID and one date per order ID. Dates use DD/MM/YY and di
 .\.venv\Scripts\python.exe scripts/load.py --check
 ```
 
-</details>
-
-<details>
-<summary><strong>2 · Load a test database and start the API</strong></summary>
+### 2 · Load a test database and start the API
 
 Create an empty PostgreSQL database named `ai_sales_demo` first. These examples use port 5433. Adjust the port and user for your installation. Put `psql` on PATH or provide its path with `--psql`.
 
@@ -152,10 +162,7 @@ Create an empty PostgreSQL database named `ai_sales_demo` first. These examples 
 
 Check `GET /health` and review `POST /superstore` at `http://127.0.0.1:8000/docs`. The [configuration template](.env.example) documents settings. It does not automatically configure n8n or load a dotenv file.
 
-</details>
-
-<details>
-<summary><strong>3 · Connect n8n, Ollama and Power BI</strong></summary>
+### 3 · Connect n8n, Ollama and Power BI
 
 1. Start n8n in Docker with persistent storage. Install Ollama and run `ollama pull qwen2.5:1.5b`.
 2. Import the three [sanitized workflows](workflows/public/). Keep them inactive during configuration.
@@ -164,10 +171,7 @@ Check `GET /health` and review `POST /superstore` at `http://127.0.0.1:8000/docs
 5. Assign the failure-alert workflow in both primary workflows. Verify the Asia/Kolkata timezone and daily schedule. Test with your own inbox before publishing.
 6. Open `dashboard/Retail.pbip` with both adjacent project directories intact. Update the PostgreSQL connection to your test database and enable automatic page refresh on each required DirectQuery page.
 
-</details>
-
-<details>
-<summary><strong>4 · Preview a webhook order without saving it</strong></summary>
+### 4 · Preview a webhook order without saving it
 
 After configuring header authentication and publishing ingestion, use `POST /webhook/superstore-order` with `Content-Type: application/json` and your private `X-API-Key` header. Choose unused identifiers.
 
@@ -189,8 +193,6 @@ After configuring header authentication and publishing ingestion, use `POST /web
 ```
 
 Verify `status = preview` and `written = false` before testing any write.
-
-</details>
 
 ## Operating limits
 
