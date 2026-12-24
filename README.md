@@ -73,21 +73,7 @@ The discount comparison alone cannot establish why those sales lost money. An un
 
 ## System design
 
-```mermaid
-flowchart TD
-  A["Order line"] --> B["n8n webhook"]
-  B --> C{"Valid?"}
-  C -->|No| D["Return validation result"]
-  C -->|Yes| E[("PostgreSQL")]
-  E --> F["Power BI DirectQuery"]
-  G["Daily at 09:00 IST"] --> H["Read sales lines"]
-  E --> H
-  H --> I["FastAPI analysis"]
-  I --> J["Check alert history"]
-  J --> K["Ollama summary"]
-  K --> L["HTML email"]
-  L -->|New flags| M[("Alert history")]
-```
+![Retail automation architecture showing the n8n webhook, PostgreSQL, Power BI and the daily sales report](docs/assets/architecture.png)
 
 The webhook and scheduled report run independently. New orders can appear in an open Power BI page before the next daily email. A separate error workflow handles failed executions when configured.
 
