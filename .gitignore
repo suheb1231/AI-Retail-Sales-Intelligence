@@ -1,0 +1,101 @@
+# ==========================================
+# AI-Powered Retail Sales Intelligence
+# ==========================================
+
+# Environment variables and secrets
+.env
+.env.*
+!.env.example
+*.env
+secrets/
+credentials/
+credentials.json
+secrets.json
+api_key.txt
+password.txt
+*.pem
+*.key
+*.pfx
+
+# Python virtual environments
+.venv/
+venv/
+env/
+ENV/
+
+# Python cache
+__pycache__/
+*.py[cod]
+*.pyo
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Python build files
+build/
+dist/
+*.egg-info/
+
+# Jupyter Notebook
+.ipynb_checkpoints/
+
+# Database and backup files
+*.db
+*.sqlite
+*.sqlite3
+*.sqlite-wal
+*.sqlite-shm
+*.backup
+*.dump
+*.bak
+backups/
+n8n_Backup/
+
+# Logs and temporary files
+*.log
+logs/
+temp/
+tmp/
+*.tmp
+
+# Power BI local settings and cache
+**/.pbi/localSettings.json
+**/.pbi/cache.abf
+
+# Docker local data
+docker-data/
+DockerData/
+*.vhdx
+
+# n8n private data
+.n8n/
+n8n_data/
+n8n_credentials.json
+
+# Raw workflow exports pending security review
+/workflows/*.json
+
+# IDE configuration
+.vscode/
+.idea/
+
+# Operating system files
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Compressed archives
+*.zip
+*.rar
+*.7z
+
+# Private datasets
+data/private/
+data/raw_private/
+
+# Original dataset pending license review
+/data/Superstore.csv
+
+# Private dashboard and extracted package
+Retail-Updated.html
+/Retail-Portfolio/

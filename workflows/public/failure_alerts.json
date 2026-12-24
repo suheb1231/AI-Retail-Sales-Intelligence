@@ -1,0 +1,58 @@
+{
+    "name": "Superstore - Failure Alerts",
+    "description": null,
+    "active": false,
+    "nodes": [
+        {
+            "parameters": {},
+            "id": "11e312ac-a4f2-4a04-913a-e228c599991d",
+            "name": "Workflow Failed",
+            "type": "n8n-nodes-base.errorTrigger",
+            "typeVersion": 1,
+            "position": [
+                -176,
+                -64
+            ]
+        },
+        {
+            "parameters": {
+                "fromEmail": "your-email@example.com",
+                "toEmail": "your-email@example.com",
+                "subject": "={{ \"[Superstore] Workflow failed | \" + ($json.workflow?.name || \"Automatic run\") }}",
+                "emailFormat": "text",
+                "text": "={{ (() => {\n const e=$json.execution || {};\n const t=$json.trigger || {};\n const n=e.lastNodeExecuted || t.error?.node?.name || 'Trigger or unknown node';\n const w=$json.workflow?.name || 'Unknown workflow';\n const tips={\n 'HTTP Request':'Check FastAPI at http://127.0.0.1:8000/health and inspect the HTTP response in n8n.',\n 'Generate AI Insights':'Check Ollama and the availability of qwen2.5:1.5b.',\n 'AI Sales Intelligence Report':'Check SMTP delivery and the recipient. Verify delivery before retrying.',\n 'Save Alert History':'The report may already have been sent. Check Gmail before retrying.',\n 'Save Order Line':'Check PostgreSQL and verify whether the order line was saved before retrying.',\n 'Execute a SQL query1':'Check the PostgreSQL connection and public.superstore_bi.',\n 'Filter New Anomalies':'Check PostgreSQL and the alert history table.'\n };\n return ['SUPERSTORE  /  AUTOMATION ALERT','','An automatic run failed.','Workflow • '+w,'Node • '+n,'Execution • '+(e.id || 'Unavailable'),'Alert time • '+new Date().toISOString()+' (UTC)','','Next check',tips[n] || 'Inspect the first failed node in n8n.','Open n8n > Executions for details. Verify completed steps before retrying.'].join('\\n');\n})() }}",
+                "options": {
+                    "appendAttribution": false
+                }
+            },
+            "id": "a1f01ffc-a361-47a7-a62e-90535c472da5",
+            "name": "Send Failure Alert",
+            "type": "n8n-nodes-base.emailSend",
+            "typeVersion": 2.1,
+            "position": [
+                128,
+                -64
+            ]
+        }
+    ],
+    "connections": {
+        "Workflow Failed": {
+            "main": [
+                [
+                    {
+                        "node": "Send Failure Alert",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        }
+    },
+    "settings": {
+        "executionOrder": "v1",
+        "binaryMode": "separate"
+    },
+    "nodeGroups": [],
+    "versionCounter": 3,
+    "sourceWorkflowId": null
+}

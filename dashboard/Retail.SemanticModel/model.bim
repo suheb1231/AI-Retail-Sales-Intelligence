@@ -1,0 +1,226 @@
+{
+  "compatibilityLevel": 1606,
+  "model": {
+    "annotations": [
+      {
+        "name": "PBI_ProTooling",
+        "value": "[\"DevMode\"]"
+      }
+    ],
+    "culture": "en-US",
+    "defaultPowerBIDataSourceVersion": "powerBI_V3",
+    "tables": [
+      {
+        "name": "Retail",
+        "columns": [
+          {
+            "name": "order_id",
+            "dataType": "string",
+            "lineageTag": "0b870a82-5393-4610-92c4-32336cb218cf",
+            "sourceColumn": "order_id",
+            "summarizeBy": "none"
+          },
+          {
+            "name": "region",
+            "dataType": "string",
+            "lineageTag": "d0a3d691-3f34-4d23-963a-2b6067359456",
+            "sourceColumn": "region",
+            "summarizeBy": "none"
+          },
+          {
+            "name": "segment",
+            "dataType": "string",
+            "lineageTag": "320e5905-bd6b-4861-8e8a-e451c0d9e37c",
+            "sourceColumn": "segment",
+            "summarizeBy": "none"
+          },
+          {
+            "name": "category",
+            "dataType": "string",
+            "lineageTag": "bed260d3-8e33-44bc-98cf-633f15386525",
+            "sourceColumn": "category",
+            "summarizeBy": "none"
+          },
+          {
+            "name": "subcategory",
+            "dataType": "string",
+            "lineageTag": "f404650b-41eb-4900-8b1e-a57a5a70b6ce",
+            "sourceColumn": "subcategory",
+            "summarizeBy": "none"
+          },
+          {
+            "name": "month_key",
+            "dataType": "string",
+            "lineageTag": "2adc8725-083b-4314-8b01-abc937f565e7",
+            "sourceColumn": "month_key",
+            "summarizeBy": "none"
+          },
+          {
+            "name": "discount_band",
+            "dataType": "string",
+            "lineageTag": "0ea1dac8-a4c7-44c8-94c2-719f8cd22626",
+            "sourceColumn": "discount_band",
+            "summarizeBy": "none"
+          },
+          {
+            "name": "review",
+            "dataType": "string",
+            "lineageTag": "c11b5367-a96e-4cf0-a883-391c03748c13",
+            "sourceColumn": "review",
+            "summarizeBy": "none"
+          },
+          {
+            "name": "outcome",
+            "dataType": "string",
+            "lineageTag": "971508d5-4821-4175-95f8-c65db601c275",
+            "sourceColumn": "outcome",
+            "summarizeBy": "none"
+          },
+          {
+            "name": "sales",
+            "dataType": "double",
+            "lineageTag": "dbdcd827-9054-4deb-8779-460bdc6ba5a9",
+            "sourceColumn": "sales",
+            "summarizeBy": "none"
+          },
+          {
+            "name": "profit",
+            "dataType": "double",
+            "lineageTag": "c1a5bf9f-6b44-4047-afc5-54030ce0a500",
+            "sourceColumn": "profit",
+            "summarizeBy": "none"
+          },
+          {
+            "name": "qty",
+            "dataType": "int64",
+            "lineageTag": "21925755-3aae-4a3a-b4ce-c3f9b33ee9ce",
+            "sourceColumn": "qty",
+            "summarizeBy": "none"
+          },
+          {
+            "name": "yr",
+            "dataType": "int64",
+            "lineageTag": "4633a4b6-7447-4565-85b1-fb5fb35caa30",
+            "sourceColumn": "yr",
+            "summarizeBy": "none"
+          }
+        ],
+        "lineageTag": "c4e62cd9-7172-42cb-999b-2d17e0289717",
+        "measures": [
+          {
+            "name": "Net Sales",
+            "expression": "SUM(Retail[sales])",
+            "formatString": "#,0.00",
+            "lineageTag": "ab035f9d-7ed8-4f20-a328-cc132eb6c7da"
+          },
+          {
+            "name": "Total Profit",
+            "expression": "SUM(Retail[profit])",
+            "formatString": "#,0.00",
+            "lineageTag": "662b790e-59ac-45d8-93b6-15d02401dfb1"
+          },
+          {
+            "name": "Margin %",
+            "expression": "DIVIDE([Total Profit], [Net Sales])",
+            "formatString": "0.00%",
+            "lineageTag": "34f76b64-3fb5-4afa-9ffd-ccd940f0265a"
+          },
+          {
+            "name": "Orders",
+            "expression": "DISTINCTCOUNT(Retail[order_id])",
+            "formatString": "#,0",
+            "lineageTag": "fd04bec3-6576-4fc3-ad1f-f7cfbbdff1ce"
+          },
+          {
+            "name": "Average Order",
+            "expression": "DIVIDE([Net Sales], [Orders])",
+            "formatString": "#,0.00",
+            "lineageTag": "676103b4-3a35-4892-81a8-d30b7df78058"
+          },
+          {
+            "name": "Flagged Orders",
+            "expression": "CALCULATE([Orders], KEEPFILTERS(Retail[review] = \"Review\")) + 0",
+            "formatString": "#,0",
+            "lineageTag": "00e167c3-f534-4410-813f-6beaa262d915"
+          },
+          {
+            "name": "Loss Orders",
+            "expression": "CALCULATE([Orders], KEEPFILTERS(Retail[outcome] = \"Loss\")) + 0",
+            "formatString": "#,0",
+            "lineageTag": "c3e3ccb2-fc47-4d25-8e5f-38c31843bba0"
+          },
+          {
+            "name": "Units",
+            "expression": "SUM(Retail[qty])",
+            "formatString": "#,0",
+            "lineageTag": "b52cd058-46ba-404a-aa82-1042d2fc31b8"
+          },
+          {
+            "name": "Loss Rate",
+            "expression": "DIVIDE([Loss Orders],[Orders])",
+            "formatString": "0.00%",
+            "lineageTag": "a6c4be74-5cab-466f-9e43-7e33164ac3f8"
+          },
+          {
+            "name": "Flag Rate",
+            "expression": "DIVIDE([Flagged Orders],[Orders])",
+            "formatString": "0.00%",
+            "lineageTag": "2acb4010-af28-4c19-91cd-078d0210bf39"
+          },
+          {
+            "name": "Flagged Losses",
+            "expression": "CALCULATE([Loss Orders],KEEPFILTERS(Retail[review] = \"Review\")) + 0",
+            "formatString": "#,0",
+            "lineageTag": "86e09c2c-4aaf-4a77-aca3-926e50b1d965"
+          },
+          {
+            "name": "Items per Order",
+            "expression": "DIVIDE([Units],[Orders])",
+            "formatString": "0.00",
+            "lineageTag": "8728b4d4-f5c2-4dc7-b5a1-81840b4feee3"
+          },
+          {
+            "name": "Sales per Unit",
+            "expression": "DIVIDE([Net Sales],[Units])",
+            "formatString": "#,0.00",
+            "lineageTag": "c9403315-0b76-4dc7-a0c0-79f6f0ecec5b"
+          },
+          {
+            "name": "Profit per Unit",
+            "expression": "DIVIDE([Total Profit],[Units])",
+            "formatString": "#,0.00",
+            "lineageTag": "e991955f-6f05-4172-81e5-08d353c19fdd"
+          },
+          {
+            "name": "Positive profit",
+            "expression": "IF([Total Profit]>=0,[Total Profit])",
+            "formatString": "#,0.00",
+            "lineageTag": "74a28e20-6978-4cdb-92c7-e3ccae9f5143"
+          },
+          {
+            "name": "Negative profit",
+            "expression": "IF([Total Profit]<0,[Total Profit])",
+            "formatString": "#,0.00",
+            "lineageTag": "77614a9b-3d1d-4adf-8aa2-88cbbc855d71"
+          }
+        ],
+        "partitions": [
+          {
+            "name": "Retail",
+            "mode": "directQuery",
+            "source": {
+              "expression": [
+                "let",
+                "    Source = PostgreSQL.Database(\"127.0.0.1:5433\", \"ai_sales_automation\"),",
+                "    Data = Source{[Schema=\"public\",Item=\"superstore_bi\"]}[Data]",
+                "in",
+                "    Data"
+              ],
+              "type": "m"
+            }
+          }
+        ]
+      }
+    ]
+  }
+}

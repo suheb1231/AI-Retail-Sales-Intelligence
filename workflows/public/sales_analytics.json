@@ -1,0 +1,314 @@
+{
+    "name": "Superstore | Sales Analytics & Alert History",
+    "description": null,
+    "active": false,
+    "nodes": [
+        {
+            "parameters": {},
+            "type": "n8n-nodes-base.manualTrigger",
+            "typeVersion": 1,
+            "position": [
+                0,
+                288
+            ],
+            "id": "efb0cd4f-7fff-4534-b3f7-e5bbdaeed169",
+            "name": "When clicking ‘Execute workflow’"
+        },
+        {
+            "parameters": {
+                "operation": "executeQuery",
+                "query": "SELECT json_agg(t) AS lines FROM (SELECT order_id,order_date,yr,region,category,subcategory,sales,qty,discount,profit,review FROM public.superstore_bi ORDER BY row_id) t HAVING count(*)>0;",
+                "options": {}
+            },
+            "type": "n8n-nodes-base.postgres",
+            "typeVersion": 2.9,
+            "position": [
+                320,
+                144
+            ],
+            "id": "363b9f28-bbaa-4923-b175-04b3fbb23c0c",
+            "name": "Execute a SQL query1"
+        },
+        {
+            "parameters": {
+                "method": "POST",
+                "url": "http://host.docker.internal:8000/superstore",
+                "sendBody": true,
+                "specifyBody": "json",
+                "jsonBody": "={{ $json }}",
+                "options": {
+                    "timeout": 120000
+                }
+            },
+            "type": "n8n-nodes-base.httpRequest",
+            "typeVersion": 4.5,
+            "position": [
+                544,
+                144
+            ],
+            "id": "ef988311-24e5-40b8-9ec8-dd64d0d06603",
+            "name": "HTTP Request"
+        },
+        {
+            "parameters": {
+                "conditions": {
+                    "options": {
+                        "caseSensitive": true,
+                        "leftValue": "",
+                        "typeValidation": "strict",
+                        "version": 4
+                    },
+                    "conditions": [
+                        {
+                            "id": "1d492cc8-f855-4acc-a6cd-1c63d91a3bf3",
+                            "leftValue": "={{ $('Filter New Anomalies').first().json.outlier_count }}",
+                            "rightValue": 0,
+                            "operator": {
+                                "type": "number",
+                                "operation": "gt"
+                            }
+                        }
+                    ],
+                    "combinator": "and"
+                },
+                "options": {}
+            },
+            "type": "n8n-nodes-base.if",
+            "typeVersion": 2.4,
+            "position": [
+                1808,
+                128
+            ],
+            "id": "6ac9f775-98bd-406f-bf2b-72d6be5e0964",
+            "name": "Check Anomaly"
+        },
+        {
+            "parameters": {
+                "rule": {
+                    "interval": [
+                        {
+                            "triggerAtHour": 9
+                        }
+                    ]
+                }
+            },
+            "type": "n8n-nodes-base.scheduleTrigger",
+            "typeVersion": 1.4,
+            "position": [
+                0,
+                0
+            ],
+            "id": "5df99e76-8360-47f0-a28d-b10dacf6b4c4",
+            "name": "Schedule Trigger"
+        },
+        {
+            "parameters": {
+                "operation": "executeQuery",
+                "query": "WITH flagged AS (\n SELECT item FROM jsonb_array_elements($1::jsonb) AS j(item)\n), fresh AS (\n SELECT item FROM flagged f WHERE NOT EXISTS (\n SELECT 1 FROM public.superstore_alert_history h WHERE h.order_id=f.item->>'order_id')\n)\nSELECT (SELECT count(*)::int FROM flagged) AS detected_count,\n count(*)::int AS outlier_count,\n COALESCE(jsonb_agg(item ORDER BY (item->>'sales')::numeric DESC),'[]'::jsonb) AS outlier_orders\n FROM fresh;",
+                "options": {
+                    "queryReplacement": "={{ [JSON.stringify($json.flagged)] }}"
+                }
+            },
+            "type": "n8n-nodes-base.postgres",
+            "typeVersion": 2.9,
+            "position": [
+                768,
+                144
+            ],
+            "id": "d85cca32-fabd-4b7f-813a-433f22c20db9",
+            "name": "Filter New Anomalies"
+        },
+        {
+            "parameters": {
+                "operation": "executeQuery",
+                "query": "WITH saved AS (\n INSERT INTO public.superstore_alert_history(order_id)\n SELECT item->>'order_id' FROM jsonb_array_elements($1::jsonb) AS j(item)\n ON CONFLICT(order_id) DO NOTHING RETURNING order_id\n) SELECT count(*)::int AS newly_logged FROM saved;",
+                "options": {
+                    "queryReplacement": "={{ [JSON.stringify($('Filter New Anomalies').first().json.outlier_orders)] }}"
+                }
+            },
+            "type": "n8n-nodes-base.postgres",
+            "typeVersion": 2.9,
+            "position": [
+                2176,
+                112
+            ],
+            "id": "5c638eb9-1ce3-4f2c-8ae2-0805c53257fb",
+            "name": "Save Alert History"
+        },
+        {
+            "parameters": {
+                "method": "POST",
+                "url": "http://host.docker.internal:11434/api/generate",
+                "sendBody": true,
+                "specifyBody": "json",
+                "jsonBody": "={{ {\n  model: \"qwen2.5:1.5b\",\n  prompt: $json.ai_prompt,\n  stream: false,\n  options: {\n    temperature: 0.2,\n    num_predict: 1000\n  }\n} }}",
+                "options": {
+                    "timeout": 180000
+                }
+            },
+            "type": "n8n-nodes-base.httpRequest",
+            "typeVersion": 4.5,
+            "position": [
+                1296,
+                144
+            ],
+            "id": "dc6905f7-b891-45fa-8053-3a769d14e659",
+            "name": "Generate AI Insights",
+            "onError": "continueRegularOutput"
+        },
+        {
+            "parameters": {
+                "assignments": {
+                    "assignments": [
+                        {
+                            "id": "3dd5eef5-b007-4441-b0d7-06bda76ee040",
+                            "name": "ai_prompt",
+                            "value": "={{ (() => {\n const rows=$('Execute a SQL query1').first().json.lines;\n const money=x=>Number(x).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});\n const total=(a,k)=>a.reduce((s,x)=>s+Number(x[k]),0);\n const pct=(x,y)=>y>0?(100*x/y).toFixed(2)+'%':'N/A';\n const earliest=rows.reduce((v,x)=>Math.min(v,Number(x.yr)),Infinity);\n const y=rows.reduce((v,x)=>Math.max(v,Number(x.yr)),0);\n const now=rows.filter(x=>Number(x.yr)===y);\n const prev=rows.filter(x=>Number(x.yr)===y-1);\n const facts=[];\n const add=(label,text)=>facts.push(label+' | '+text);\n if(prev.length && total(prev,'sales')>0){\n   const a=total(prev,'sales'),b=total(now,'sales'),p=total(prev,'profit'),q=total(now,'profit');\n   add('Growth and margin',y+' vs '+(y-1)+' in loaded records: sales changed by '+pct(b-a,a)+'. Profit moved from '+money(p)+' to '+money(q)+'. Margin moved from '+pct(p,a)+' to '+pct(q,b)+'.');\n   const cats=[...new Set(now.map(x=>x.category))].map(k=>{\n     const before=prev.filter(x=>x.category===k),after=now.filter(x=>x.category===k);\n     return {k:k,n:before.length,p:total(before,'profit'),q:total(after,'profit'),a:total(before,'sales'),b:total(after,'sales')};\n   }).filter(x=>x.n).sort((l,r)=>(l.q-l.p)-(r.q-r.p));\n   if(cats.length){\n     const c=cats[0];\n     add('Category change',c.k+(c.q<c.p?' had the largest profit decline among comparable categories. ':' had the smallest profit gain among comparable categories. ')+'Sales moved from '+money(c.a)+' to '+money(c.b)+' and profit from '+money(c.p)+' to '+money(c.q)+(c.p>0?' ('+pct(c.q-c.p,c.p)+')':'')+'.');\n     const subset=rows.filter(x=>x.category===c.k);\n     const reg=[...new Set(subset.map(x=>x.region))].map(k=>[k,total(subset.filter(x=>x.region===k),'profit')]).sort((a,b)=>a[1]-b[1]);\n     add('Regional comparison',c.k+' profit across all loaded years, lowest to highest: '+reg.map(x=>x[0]+' '+money(x[1])).join(', ')+'. Compare margins and product mix before changing prices.');\n   }\n }\n const m=new Map();\n for(const x of rows){\n   const t=m.get(x.order_id)||{p:0,flag:x.review==='Review'};\n   t.p+=Math.round(Number(x.profit)*10000); m.set(x.order_id,t);\n }\n if(m.size>=5){\n   const orders=[...m.values()];\n   for(const flag of [true,false]){\n     const a=orders.filter(x=>x.flag===flag);\n     if(!a.length)continue;\n     const losses=a.filter(x=>x.p<0).length;\n     add(flag?'Unusual order values':'Other orders',a.length+' orders, '+losses+' loss-making ('+pct(losses,a.length)+'). Net profit '+money(total(a,'p')/10000)+'.');\n   }\n }\n const losses=[...m.values()].filter(x=>x.p<0);\n if(m.size>=5 && losses.length){\n   const missed=losses.filter(x=>!x.flag).length;\n   add('Loss coverage',missed+' of '+losses.length+' loss-making orders fell inside the IQR fences. '+(missed?'Use a separate negative-profit check alongside the order-size screen.':'Continue checking profit separately from order size.'));\n }\n const subs=new Map();\n for(const x of rows)subs.set(x.subcategory,(subs.get(x.subcategory)||0)+Number(x.profit));\n const lowest=[...subs.entries()].sort((a,b)=>a[1]-b[1])[0][0];\n const group=rows.filter(x=>x.subcategory===lowest);\n const hi=group.filter(x=>Number(x.discount)>=0.3),lo=group.filter(x=>Number(x.discount)<0.3);\n if(hi.length && lo.length)add('Discount review',lowest+' profit was '+money(total(hi,'profit'))+' at discounts of 30% or more and '+money(total(lo,'profit'))+' below 30%. This comparison alone cannot establish cause.');\n return ['Write a sales management review for '+earliest+' through '+y+'. Use only the evidence below.','EVIDENCE',...facts,'END EVIDENCE','Write four practical recommendations in English, one per line. Explain what to compare and why, as an investigation. Each sentence must start with Review, Compare, Check or Investigate. Cover category margins, regional differences, discounts and order review. Do not restate numbers, dates or currency. No headings, bullets, markdown, invented causes, fraud claims or actions already taken. Use only proposed steps. Write under 130 words.'].join('\\n');\n})() }}\n",
+                            "type": "string"
+                        }
+                    ]
+                },
+                "options": {}
+            },
+            "type": "n8n-nodes-base.set",
+            "typeVersion": 3.5,
+            "position": [
+                1008,
+                144
+            ],
+            "id": "cea91a43-ca8c-4450-81cc-267aed30a2d2",
+            "name": "Prepare Report Prompt"
+        },
+        {
+            "parameters": {
+                "fromEmail": "your-email@example.com",
+                "toEmail": "your-email@example.com",
+                "subject": "={{ $('HTTP Request').first().json.subject + ' | First flagged: ' + $('Filter New Anomalies').first().json.outlier_count }}",
+                "html": "={{ (() => {\n\n  const f = $('Filter New Anomalies').first().json;\n  const r = $('HTTP Request').first().json;\n\n  // Safe HTML formatting\n  const esc = v => String(v ?? 'N/A')\n    .replace(/&/g, '&amp;')\n    .replace(/</g, '&lt;')\n    .replace(/>/g, '&gt;')\n    .replace(/\"/g, '&quot;');\n\n  const fmt = v => v == null ? 'N/A' :\n    Number(v).toLocaleString('en-US', {\n      maximumFractionDigits: 2\n    });\n\n  // Professional table design\n  const table = (headers, rows) => `\n    <table width=\"100%\" cellpadding=\"10\"\n      cellspacing=\"0\"\n      style=\"border-collapse:collapse;\n      border:1px solid #dce3e8;\n      font-size:13px;margin-bottom:20px;\">\n\n      <tr style=\"background:#164e63;color:white;\">\n        ${headers.map(h =>\n          `<th align=\"left\">${esc(h)}</th>`\n        ).join('')}\n      </tr>\n\n      ${rows.map((row, i) => `\n        <tr style=\"background:${i % 2 === 0\n          ? '#ffffff' : '#f1f5f9'};\">\n          ${row.map(v => `\n            <td style=\"border-bottom:1px solid #ddd;\">\n              ${esc(v)}\n            </td>\n          `).join('')}\n        </tr>\n      `).join('')}\n\n    </table>\n  `;\n\n\n const items=f.outlier_orders;\n\n const prompt=$('Prepare Report Prompt').first().json.ai_prompt;\n const facts=String(prompt).split('\\nEVIDENCE\\n')[1]?.split('\\nEND EVIDENCE')[0];\n if(!facts || !r.actions) throw new Error('Refresh Prepare Report Prompt with the new expression first.');\n const evidence=facts.split('\\n').map(line=>{\n   const parts=line.split(' | ');\n   return '<p style=\"margin:12px 0\"><b>'+esc(parts[0])+'</b><br>'+esc(parts.slice(1).join(' | '))+'</p>';\n }).join('');\n const raw=String($json.response || '').trim();\n const candidates=raw.replace(/([.?])\\s+(?=(?:Review|Compare|Investigate|Check)\\s)/gi,'$1\\n').split(/\\r?\\n/).map(v=>v.replace(/^\\s*(?:[-*•]|\\d+[.)])\\s*/,'').trim()).filter(Boolean);\n const ok=v=>/^(Compare|Check|Investigate|Review) /i.test(v) && v.length>=28 && v.length<=280 &&\n /^[A-Za-z ,()'’–-]+[.?]$/.test(v) &&\n /margin|sales|profit|price|pricing|discount|order|category|categories|furniture|regional|region|invoice|product|cost|volume|tables|quantity/i.test(v) &&\n !/\\b(fraud|caused|causes|causing|due to|resulted|implemented|already|proven|customer service|confirmed|prevented|guarantee|achieved|increased|decreased|million|billion|percent|all flagged|all unusual)\\b/i.test(v);\n const accepted=($json.done===true && $json.done_reason==='stop' && !$json.error)?[...new Set(candidates.filter(ok))].slice(0,4):[];\n const useAI=accepted.length>=2;\n const steps=useAI?accepted:[r.actions.A,r.actions.B,r.actions.C];\n const recommendations='<h3>Management review</h3><div style=\"background:#eff8fb;padding:16px;border-left:4px solid #164e63\">'+evidence+'</div>'+\n '<h3>Recommended management actions</h3><small>'+(useAI?'AI suggestions · verify before acting':'Standard checks based on the data')+'</small><ol>'+\n steps.map(v=>'<li style=\"margin-bottom:9px\">'+esc(v)+'</li>').join('')+'</ol>';\n const review=items.length ? table(['Order ID','Sales','Profit'],items.slice(0,10).map(o=>[o.order_id,fmt(o.sales),fmt(o.profit)])) : '';\n return r.body + recommendations+ '<h3>First-time flags</h3><p>'+fmt(f.outlier_count)+' first reported out of '+fmt(f.detected_count)+' flagged orders. First reported refers to alert history, not purchase date.</p>' +\n (items.length?'<p>Up to 10 shown by sales. Counts include all first-time flags in this report.</p>'+review:'')+\n '<p style=\"color:#476575\">Superstore | Sales intelligence</p>'+r.footer;\n})() }}",
+                "options": {
+                    "appendAttribution": false
+                }
+            },
+            "type": "n8n-nodes-base.emailSend",
+            "typeVersion": 2.1,
+            "position": [
+                1584,
+                128
+            ],
+            "id": "3ffac7fe-0368-44df-a874-c4bad33a317d",
+            "name": "AI Sales Intelligence Report"
+        }
+    ],
+    "connections": {
+        "When clicking ‘Execute workflow’": {
+            "main": [
+                [
+                    {
+                        "node": "Execute a SQL query1",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Execute a SQL query1": {
+            "main": [
+                [
+                    {
+                        "node": "HTTP Request",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "HTTP Request": {
+            "main": [
+                [
+                    {
+                        "node": "Filter New Anomalies",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Check Anomaly": {
+            "main": [
+                [
+                    {
+                        "node": "Save Alert History",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Schedule Trigger": {
+            "main": [
+                [
+                    {
+                        "node": "Execute a SQL query1",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Filter New Anomalies": {
+            "main": [
+                [
+                    {
+                        "node": "Prepare Report Prompt",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Generate AI Insights": {
+            "main": [
+                [
+                    {
+                        "node": "AI Sales Intelligence Report",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Prepare Report Prompt": {
+            "main": [
+                [
+                    {
+                        "node": "Generate AI Insights",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "AI Sales Intelligence Report": {
+            "main": [
+                [
+                    {
+                        "node": "Check Anomaly",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        }
+    },
+    "settings": {
+        "executionOrder": "v1",
+        "binaryMode": "separate",
+        "timeSavedMode": "fixed",
+        "timezone": "Asia/Kolkata",
+        "callerPolicy": "workflowsFromSameOwner",
+        "availableInMCP": false
+    },
+    "nodeGroups": [],
+    "versionCounter": 27,
+    "sourceWorkflowId": null
+}

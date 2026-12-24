@@ -1,0 +1,193 @@
+{
+    "name": "Superstore Real-Time Order Ingestion",
+    "description": null,
+    "active": false,
+    "nodes": [
+        {
+            "parameters": {
+                "httpMethod": "POST",
+                "path": "superstore-order",
+                "authentication": "headerAuth",
+                "responseMode": "responseNode",
+                "options": {}
+            },
+            "name": "Receive Order",
+            "type": "n8n-nodes-base.webhook",
+            "typeVersion": 2.1,
+            "id": "bda0d64c-d436-4474-a901-775dc77224e3",
+            "position": [
+                48,
+                352
+            ]
+        },
+        {
+            "parameters": {
+                "jsCode": "const b=$input.first().json.body;\nconst fail=message=>[{json:{valid:0,code:400,result:{status:\"invalid\",message}}}];\nif(!b||typeof b!==\"object\"||Array.isArray(b))return fail(\"Send one order line as a JSON object.\");\nfor(const k of [\"dry_run\",\"update_existing\"]) if(k in b && typeof b[k]!==\"boolean\")return fail(k+\" must be true or false.\");\nfor(const k of [\"row_id\",\"qty\"]) if(!Number.isInteger(b[k])||b[k]<1||b[k]>2147483647)return fail(k+\" must be a positive integer.\");\nfor(const k of [\"sales\",\"profit\",\"discount\"])if(!Number.isFinite(b[k]))return fail(k+\" must be a JSON number.\");\nif(b.sales<0||b.discount<0||b.discount>1)return fail(\"Use nonnegative sales and discount from 0 to 1.\");\nconst line={row_id:b.row_id,qty:b.qty,sales:b.sales,profit:b.profit,discount:b.discount};\nfor(const k of [\"order_id\",\"order_date\",\"region\",\"segment\",\"category\",\"subcategory\"]){\n if(typeof b[k]!==\"string\"||!b[k].trim()||b[k].length>120||/[\\x00-\\x1f]/.test(b[k]))return fail(\"Check \"+k);\n line[k]=b[k].trim();\n}\nconst d=line.order_date;\nif(!/^[1-9]\\d{3}-\\d{2}-\\d{2}$/.test(d)||isNaN(Date.parse(d))||new Date(d).toISOString().slice(0,10)!==d)return fail(\"Use a valid YYYY-MM-DD order_date.\");\nreturn [{json:{valid:1,payload:{line,dry_run:b.dry_run===true,update_existing:b.update_existing===true}}}];\n"
+            },
+            "name": "Validate Order Line",
+            "type": "n8n-nodes-base.code",
+            "typeVersion": 2,
+            "id": "672c7c9a-de24-4660-a7d0-c30882592d57",
+            "position": [
+                288,
+                352
+            ]
+        },
+        {
+            "parameters": {
+                "conditions": {
+                    "options": {
+                        "caseSensitive": true,
+                        "leftValue": "",
+                        "typeValidation": "strict",
+                        "version": 4
+                    },
+                    "conditions": [
+                        {
+                            "id": "712ce7ce-5cb3-4df1-98fa-432a1b2741ee",
+                            "leftValue": "={{ $json.valid }}",
+                            "rightValue": 0,
+                            "operator": {
+                                "type": "number",
+                                "operation": "gt"
+                            }
+                        }
+                    ],
+                    "combinator": "and"
+                },
+                "options": {}
+            },
+            "name": "Valid Order?",
+            "type": "n8n-nodes-base.if",
+            "typeVersion": 2.4,
+            "id": "5d66e205-8644-4b21-9bfb-0b85f6162404",
+            "position": [
+                512,
+                352
+            ]
+        },
+        {
+            "parameters": {
+                "operation": "executeQuery",
+                "query": "WITH incoming AS (\n SELECT t.*, ($1::jsonb->>'dry_run')::boolean AS dry_run,\n             ($1::jsonb->>'update_existing')::boolean AS allow_update\n FROM jsonb_populate_record(NULL::public.superstore_lines, $1::jsonb->'line') t\n), checked AS (\n SELECT i.*, CASE\n WHEN EXISTS (SELECT 1 FROM public.superstore_lines x WHERE x.order_id=i.order_id AND x.order_date<>i.order_date) THEN 'order_date_conflict'\n WHEN old.row_id IS NULL THEN 'insert'\n WHEN old.order_id<>i.order_id THEN 'row_id_conflict'\n WHEN to_jsonb(old)=($1::jsonb->'line') THEN 'duplicate'\n WHEN i.allow_update THEN 'update'\n ELSE 'update_requires_confirmation' END AS action\n FROM incoming i LEFT JOIN public.superstore_lines old ON old.row_id=i.row_id\n), saved AS (\n INSERT INTO public.superstore_lines AS dest\n (row_id,order_id,order_date,region,segment,category,subcategory,sales,qty,discount,profit)\n SELECT row_id,order_id,order_date,region,segment,category,subcategory,sales,qty,discount,profit\n FROM checked WHERE NOT dry_run AND action IN ('insert','update')\n ON CONFLICT (row_id) DO UPDATE SET\n region=excluded.region, segment=excluded.segment,category=excluded.category,\n subcategory=excluded.subcategory,sales=excluded.sales,qty=excluded.qty,\n discount=excluded.discount,profit=excluded.profit\n WHERE dest.order_id=excluded.order_id AND dest.order_date=excluded.order_date\n AND (SELECT action FROM checked)='update'\n RETURNING row_id\n), outcome AS (\n SELECT c.*, CASE WHEN action NOT IN ('insert','update','duplicate') THEN action\n WHEN dry_run THEN 'preview'\n WHEN action='duplicate' THEN 'duplicate'\n WHEN EXISTS(SELECT 1 FROM saved) THEN 'saved'\n ELSE 'concurrent_change_retry' END AS status FROM checked c\n)\nSELECT CASE WHEN status IN ('preview','duplicate','saved') THEN 200 ELSE 409 END AS code,\njsonb_build_object('status',status,'action',action,'order_id',order_id,'row_id',row_id,\n'dry_run',dry_run,'written',EXISTS(SELECT 1 FROM saved)) AS result FROM outcome;\n",
+                "options": {
+                    "queryReplacement": "={{ [JSON.stringify($json.payload)] }}"
+                }
+            },
+            "name": "Save Order Line",
+            "type": "n8n-nodes-base.postgres",
+            "typeVersion": 2.9,
+            "id": "5cdbcae1-202c-4631-97fe-0d342ad697ed",
+            "position": [
+                752,
+                256
+            ],
+            "onError": "continueErrorOutput"
+        },
+        {
+            "parameters": {
+                "respondWith": "json",
+                "responseBody": "={{ $json.result }}",
+                "options": {
+                    "responseCode": "={{ Number($json.code) }}"
+                }
+            },
+            "name": "Return Result",
+            "type": "n8n-nodes-base.respondToWebhook",
+            "typeVersion": 1.4,
+            "id": "57012aa5-a8e5-4757-9c13-929b6bf532a9",
+            "position": [
+                1072,
+                352
+            ]
+        },
+        {
+            "parameters": {
+                "respondWith": "json",
+                "responseBody": "{\"status\":\"database_error\",\"message\":\"Check PostgreSQL and the n8n execution before retrying.\"}",
+                "options": {
+                    "responseCode": 500
+                }
+            },
+            "name": "Database Error",
+            "type": "n8n-nodes-base.respondToWebhook",
+            "typeVersion": 1.4,
+            "id": "1cce9a5f-e095-4ec5-8dff-c5820bf0ad04",
+            "position": [
+                1072,
+                112
+            ]
+        }
+    ],
+    "connections": {
+        "Receive Order": {
+            "main": [
+                [
+                    {
+                        "node": "Validate Order Line",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Validate Order Line": {
+            "main": [
+                [
+                    {
+                        "node": "Valid Order?",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Valid Order?": {
+            "main": [
+                [
+                    {
+                        "node": "Save Order Line",
+                        "type": "main",
+                        "index": 0
+                    }
+                ],
+                [
+                    {
+                        "node": "Return Result",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Save Order Line": {
+            "main": [
+                [
+                    {
+                        "node": "Return Result",
+                        "type": "main",
+                        "index": 0
+                    }
+                ],
+                [
+                    {
+                        "node": "Database Error",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        }
+    },
+    "settings": {
+        "executionOrder": "v1",
+        "binaryMode": "separate",
+        "timeSavedMode": "fixed",
+        "timezone": "Asia/Kolkata",
+        "callerPolicy": "workflowsFromSameOwner",
+        "availableInMCP": false
+    },
+    "nodeGroups": [],
+    "versionCounter": 6,
+    "sourceWorkflowId": null
+}
