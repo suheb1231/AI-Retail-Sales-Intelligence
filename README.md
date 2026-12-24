@@ -24,7 +24,7 @@
 
 Which orders deserve a closer look, and where are discounts eating into profit? This project connects an order webhook to PostgreSQL, gives managers three Power BI views, and emails a daily sales brief at 09:00 IST.
 
-**[Power BI project](dashboard/Retail.pbip)** · **[Interactive HTML demo](docs/demo.html)** · **[n8n workflows](workflows/public/)**
+**[Power BI project](dashboard/Retail.pbip)** · **[Live Interactive Dashboard](https://suheb1231.github.io/AI-Retail-Sales-Intelligence/)** · **[n8n workflows](workflows/public/)**
 
 ## Executive overview
 
@@ -52,7 +52,7 @@ The screenshots above come directly from Power BI Desktop. Select any image for 
 
 | Format | How to use it |
 |---|---|
-| [Browser demo](docs/demo.html) | Download the raw HTML file and open it locally. Select a year and region to compare monthly sales and product profitability using embedded aggregates. |
+| [Live Dashboard](https://suheb1231.github.io/AI-Retail-Sales-Intelligence/) | Explore three interactive dashboard pages with Year, Region, Segment and Category filters. Includes light and dark themes. No installation required. |
 | [Three-page viewer](docs/viewer.html) | Download the HTML file, then load your own CSV with headers from the [read-only export](docs/export_dashboard.sql). Data stays in your browser session. |
 | [Power BI Desktop](dashboard/Retail.pbip) | Keep the report and semantic model folders together. Connect to PostgreSQL to use DirectQuery, slicers and cross-filtering. |
 
