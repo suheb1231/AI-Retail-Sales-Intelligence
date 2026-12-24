@@ -83,7 +83,29 @@ The webhook and scheduled report run independently. New orders can appear in an 
 | [Sales analytics](workflows/public/sales_analytics.json) | 10 | Calculate KPIs, identify new flags, generate commentary and deliver the report |
 | [Failure alerts](workflows/public/failure_alerts.json) | 2 | Send an email when a linked production workflow fails |
 
-### How the metrics and alerts work
+## n8n workflow gallery
+
+These diagrams follow the exported workflows. Select a workflow title to inspect its sanitized JSON.
+
+### 01 · [Real-time order ingestion](workflows/public/order_ingestion.json)
+
+The webhook checks each order line before it reaches PostgreSQL. Invalid requests return a validation result. A database error has its own response.
+
+![Order validation, database write and response paths](docs/assets/order_ingestion.png)
+
+### 02 · [Sales intelligence and alert history](workflows/public/sales_analytics.json)
+
+A scheduled or manual run reads sales, calculates metrics and checks for previously reported orders. The email goes out before the final decision to record new alerts.
+
+![Daily and manual reporting paths through PostgreSQL, FastAPI, Ollama and email](docs/assets/sales_analytics.png)
+
+### 03 · [Failure alerts](workflows/public/failure_alerts.json)
+
+Both primary workflows can use this shared error workflow. When a linked production run fails, it sends a separate notification for investigation.
+
+![Error trigger connected to the failure email](docs/assets/failure_alerts.png)
+
+## How the metrics and alerts work
 
 - Sales and profit are sums of line amounts. The sales column already includes quantity.
 - Orders count distinct order IDs. An order can span multiple categories.
