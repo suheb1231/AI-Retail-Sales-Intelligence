@@ -105,6 +105,16 @@ Both primary workflows can use this shared error workflow. When a linked product
 
 ![Error trigger connected to the failure email](docs/assets/failure_alerts.png)
 
+## Automated email report
+
+[Read the full email snapshot](https://suheb1231.github.io/AI-Retail-Sales-Intelligence/report.html) · [Explore the dashboard](https://suheb1231.github.io/AI-Retail-Sales-Intelligence/)
+
+The 09:00 IST workflow sends a management summary even when there are no new alerts. In the 23 December 2026 snapshot, 497 orders fell outside the sales thresholds. All had already appeared in alert history. Of those orders, 88 lost money.
+
+[![Email report highlights with sales, regional profit and order review](docs/assets/email-report.png)](https://suheb1231.github.io/AI-Retail-Sales-Intelligence/report.html)
+
+The preview summarizes the email. The linked copy preserves the report tables and management actions, with email headers removed and order IDs replaced by ranks. Totals include 55 test orders from 2026.
+
 ## How the metrics and alerts work
 
 - Sales and profit are sums of line amounts. The sales column already includes quantity.
