@@ -5,6 +5,12 @@
 <h1 align="center">AI-Powered Retail Sales Intelligence<br>&amp; Real-Time Business Automation Platform</h1>
 
 <p align="center">
+  <a href="https://suheb1231.github.io/AI-Retail-Sales-Intelligence/"><img src="docs/assets/open-dashboard.svg" width="220" alt="Live Dashboard" /></a>
+  <a href="https://suheb1231.github.io/AI-Retail-Sales-Intelligence/report.html"><img src="docs/assets/open-email.svg" width="220" alt="Email Report" /></a>
+  <a href="#n8n-workflow-gallery"><img src="docs/assets/open-workflows.svg" width="220" alt="n8n Workflows" /></a>
+</p>
+
+<p align="center">
   <img src="https://img.shields.io/badge/Python-15344B?style=flat-square&logo=python&logoColor=FFD653" alt="Python" />
   <img src="https://img.shields.io/badge/FastAPI-007D73?style=flat-square&logo=fastapi&logoColor=white" alt="FastAPI" />
   <img src="https://img.shields.io/badge/PostgreSQL-305977?style=flat-square&logo=postgresql&logoColor=white" alt="PostgreSQL" />
@@ -24,7 +30,7 @@
 
 Which orders deserve a closer look, and where are discounts eating into profit? This project connects an order webhook to PostgreSQL, gives managers three Power BI views, and emails a daily sales brief at 09:00 IST.
 
-**[Power BI project](dashboard/Retail.pbip)** · **[Live Interactive Dashboard](https://suheb1231.github.io/AI-Retail-Sales-Intelligence/)** · **[n8n workflows](workflows/public/)**
+**[Power BI project](dashboard/Retail.pbip)** · **[Download workflow files](workflows/public/)**
 
 ## Executive overview
 

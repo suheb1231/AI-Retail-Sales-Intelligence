@@ -16,9 +16,14 @@ p,footer{font-size:13px;color:var(--muted);margin:5px 0 15px}footer{flex-wrap:wr
 output{display:block;color:var(--muted);font-size:13px;margin-top:10px;min-height:20px}.scroll{overflow:auto}table{width:100%;border-collapse:collapse;white-space:nowrap;text-align:right;font-size:13px}th,td{padding:10px;border-bottom:1px solid var(--edge)}th{background:var(--bg);color:var(--muted)}th:first-child,td:first-child{text-align:left}
 @media(max-width:950px){.panels article{grid-column:span 12!important}#stats{grid-template-columns:repeat(3,1fr)}}
 @media(max-width:680px){.logo{display:none}nav button{flex:1;padding:9px 3px;font-size:12px}#filters,#stats{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}#filters button,#stats article:last-child{grid-column:span 2}article{padding:13px}.bar{font-size:12px}header button{padding:7px}nav button{min-width:0;overflow-wrap:anywhere}#filters label{min-width:0}small{letter-spacing:.5px;font-size:10px}.row{gap:5px}}
+
+nav .mail-link{margin-left:auto;display:inline-flex;align-items:center;justify-content:center;gap:9px;border-radius:8px;background:#64e3ca;color:#0c2a3d;padding:10px 17px;font-size:14px;font-weight:700;text-decoration:none;white-space:nowrap}
+nav .mail-link:hover{background:#a7f6e4}
+nav .mail-link:focus-visible{outline:3px solid white;outline-offset:2px}
+@media(max-width:850px){nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));padding-bottom:10px}nav button,nav .mail-link{margin:0;min-height:46px;padding:8px 3px;white-space:normal;font-size:13px;border-radius:7px}}
 </style>
 <header><div class="wrap"><div class="row"><div class="row"><div class="logo"><i></i><i></i><i></i></div><div><small>Superstore &nbsp; / &nbsp; Suheb Khan</small><h1>Retail intelligence</h1></div></div><button id="theme">Dark mode</button></div>
-<nav><button>Executive overview</button><button>Product profitability</button><button>Order review</button></nav></div></header>
+<nav><button>Executive overview</button><button>Product profitability</button><button>Order review</button><a class="mail-link" href="report.html" target="_blank" rel="noopener" aria-label="Email Report (opens in a new tab)">Email Report <span aria-hidden="true">↗</span></a></nav></div></header>
 <main><div id="filters"></div><p>Snapshot &nbsp;·&nbsp; 2011–2014 historical records and 55 test orders in December 2026. No records for 2015–2025.</p>
 <section id="stats" aria-live="polite"></section><section class="panels"></section>
 <footer>Suheb Khan &nbsp; / &nbsp; Power BI companion demo · Aggregated data · No live database connection<a href="https://github.com/suheb1231/AI-Retail-Sales-Intelligence">View project ↗</a></footer></main>

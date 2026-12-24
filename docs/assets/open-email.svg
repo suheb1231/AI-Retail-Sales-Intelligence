@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="220" height="48" viewBox="0 0 220 48">
+<title>Email Report</title><rect width="220" height="48" rx="9" fill="#3055B8"/>
+<g transform="translate(17 12)" fill="none" stroke="white" stroke-width="2" stroke-linecap="round"><rect x="0" y="4" width="22" height="16" rx="3"/><path d="m1 6 10 8 10-8"/></g>
+<text x="51" y="30" font-family="Arial, sans-serif" font-weight="bold" font-size="16" fill="white">Email Report</text>
+<path d="M194 29l10-10m-10 0h10v10" fill="none" stroke="white" stroke-width="2"/></svg>
