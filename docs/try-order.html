@@ -14,8 +14,8 @@
 <label>Net sales<input name=sales type=number min=0 max=10000000 step=.01 value=1500 required></label>
 <label>Profit<input name=profit type=number min=-10000000 max=10000000 step=.01 value=300 required></label>
 
-<button>Analyze order →</button><button id="live" style="background:#143854">Check with live n8n</button><div style="grid-column:1/-1;font-size:13px">Live checks send sample values to the project server, which assigns a temporary order ID. Use fictional data only. No order is saved or email sent.</div></form>
-<aside aria-live=polite><h2>Order result</h2><output id=margin></output><div id=stats></div><p id=status>Use the sample values or enter your own. Keep the DEMO- prefix. Sales and profit are totals for the whole line.</p><a href="index.html" rel=noreferrer>View portfolio dashboard ↗</a><p><a href="automation.html">Explore the workflow →</a></p></aside></main>
+<button>Analyze order →</button><button id="live" style="background:#143854">Check with live n8n + AI</button><div style="grid-column:1/-1;font-size:13px">Live checks send sample values to the project server, which assigns a temporary order ID. Use fictional data only. No order is saved or email sent.</div></form>
+<aside aria-live=polite><h2>Order result</h2><output id=margin></output><div id=stats></div><p id=status>Use the sample values or enter your own. Keep the DEMO- prefix. Sales and profit are totals for the whole line.</p><a href="index.html" rel=noreferrer>View portfolio dashboard ↗</a><p><a href="automation.html">Explore the workflow →</a></p><section id="qwen" hidden style="border-top:1px solid #dde7ee;margin-top:16px"><h3>AI insight · Qwen 2.5</h3><p id="advice"></p><small style="color:#456">AI-generated · Verify before acting</small></section></aside></main>
 <script>
 const types={"Technology": ["Phones", "Accessories", "Copiers", "Machines"], "Furniture": ["Chairs", "Tables", "Bookcases", "Furnishings"], "Office Supplies": ["Paper", "Binders", "Storage", "Art", "Supplies", "Labels", "Envelopes", "Fasteners", "Appliances"]}, f=document.querySelector('form'), c=f.elements, msg=document.querySelector('#status'),btn=f.querySelector('button'),out=document.querySelector('#margin');
 c.order_date.value=new Date().toISOString().slice(0,10);c.order_id.value='DEMO-'+Math.floor(Math.random()*900000+100000);
@@ -23,11 +23,11 @@ for(const k in types)c.category.add(new Option(k,k));
 c.category.onchange=()=>c.subcategory.replaceChildren(...types[c.category.value].map(x=>new Option(x,x)));c.category.onchange();
 
 const stats=document.getElementById('stats'),live=document.getElementById('live');
-let revision=0;
-f.oninput=()=>{revision++;out.textContent=stats.textContent='';msg.textContent='Ready to analyze.'};
+const panel=document.getElementById('qwen'),advice=document.getElementById('advice');let revision=0;
+f.oninput=()=>{revision++;panel.hidden=true;out.textContent=stats.textContent='';msg.textContent='Ready to analyze.'};
 f.onsubmit=async e=>{
  e.preventDefault();
- const rev=++revision,d=Object.fromEntries(new FormData(f));
+ panel.hidden=true;const rev=++revision,d=Object.fromEntries(new FormData(f));
  for(const k of ['sales','qty','profit','discount'])d[k]=Number(d[k]);
  d.discount/=100;
  const fmt=x=>x.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
@@ -38,14 +38,15 @@ f.onsubmit=async e=>{
  if(innerWidth<=720)document.querySelector('aside').scrollIntoView({block:'nearest'});
  if(e.submitter!==live)return;
  live.disabled=true;
- msg.textContent='Browser result above. Checking n8n…';
- const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),15000);
+ msg.textContent='Browser result above. Checking n8n and generating an AI insight. Allow up to 75 seconds…';
+ const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),75000);
  try{
  const resp=await fetch('https://ideal-spoon-6v779gjp4p7hx54g-8082.app.github.dev/preview',{method:'POST',credentials:'omit',redirect:'error',headers:{'Content-Type':'text/plain'},body:JSON.stringify(d),signal:ctrl.signal});
- if(!resp.ok)throw Error();
+ if(resp.status===429){if(rev===revision)msg.textContent='Live service busy. Try again in a minute.';return}if(!resp.ok)throw Error();
  const x=await resp.json();
  if(x.order_id!==d.order_id||x.action!=='Insert'||x.written!==false||x.status!=='preview')throw Error();
  if(rev===revision)msg.textContent='Live n8n preview confirmed · Row '+x.row_id+'\nNo database write.\n'+(x.subject?'FastAPI · '+x.subject:'FastAPI unavailable. Margin calculated locally.');
+ if(rev===revision){if(x.insight){advice.textContent=x.insight;panel.hidden=false}else{msg.textContent+=' AI insight unavailable.'}}
  }catch{if(rev===revision)msg.textContent='Live check unavailable. Showing browser calculations only.'}
  finally{clearTimeout(timer);live.disabled=false}
 };
