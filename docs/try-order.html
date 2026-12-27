@@ -14,8 +14,8 @@
 <label>Net sales<input name=sales type=number min=0 max=10000000 step=.01 value=1500 required></label>
 <label>Profit<input name=profit type=number min=-10000000 max=10000000 step=.01 value=300 required></label>
 
-<button>Analyze order →</button><button id="live" style="background:#143854">Check with live n8n + AI</button><div style="grid-column:1/-1;font-size:13px">Live checks send sample values to the project server, which assigns a temporary order ID. Use fictional data only. No order is saved or email sent.</div></form>
-<aside aria-live=polite><h2>Order result</h2><output id=margin></output><div id=stats></div><p id=status>Use the sample values or enter your own. Keep the DEMO- prefix. Sales and profit are totals for the whole line.</p><a href="index.html" rel=noreferrer>View portfolio dashboard ↗</a><p><a href="automation.html">Explore the workflow →</a></p><section id="qwen" hidden style="border-top:1px solid #dde7ee;margin-top:16px"><h3>AI insight · Qwen 2.5</h3><p id="advice"></p><small style="color:#456">AI-generated · Verify before acting</small></section></aside></main>
+<button>Analyze order →</button><button id="live" style="background:#143854">Check with live n8n + AI</button><div style="grid-column:1/-1;font-size:13px">Live checks send sample values to the project server, which assigns a temporary order ID. Use fictional data only. The live check saves no order. Email requires a separate click.</div></form>
+<aside aria-live=polite><h2>Order result</h2><output id=margin></output><div id=stats></div><p id=status>Use the sample values or enter your own. Keep the DEMO- prefix. Sales and profit are totals for the whole line.</p><a href="index.html" rel=noreferrer>View portfolio dashboard ↗</a><p><a href="automation.html">Explore the workflow →</a></p><section id="qwen" hidden style="border-top:1px solid #dde7ee;margin-top:16px"><h3>AI insight · Qwen 2.5</h3><p id="advice"></p><small style="color:#456">AI-generated · Verify before acting</small></section><div id="reportBox" hidden><p>Send this sample and its analysis to the project owner only. No personal information, please.</p><button id="sendReport" type="button">Email report to project owner</button><p id="mailStatus" role="status"></p></div></aside></main>
 <script>
 const types={"Technology": ["Phones", "Accessories", "Copiers", "Machines"], "Furniture": ["Chairs", "Tables", "Bookcases", "Furnishings"], "Office Supplies": ["Paper", "Binders", "Storage", "Art", "Supplies", "Labels", "Envelopes", "Fasteners", "Appliances"]}, f=document.querySelector('form'), c=f.elements, msg=document.querySelector('#status'),btn=f.querySelector('button'),out=document.querySelector('#margin');
 c.order_date.value=new Date().toISOString().slice(0,10);c.order_id.value='DEMO-'+Math.floor(Math.random()*900000+100000);
@@ -24,10 +24,24 @@ c.category.onchange=()=>c.subcategory.replaceChildren(...types[c.category.value]
 
 const stats=document.getElementById('stats'),live=document.getElementById('live');
 const panel=document.getElementById('qwen'),advice=document.getElementById('advice');let revision=0;
-f.oninput=()=>{revision++;panel.hidden=true;out.textContent=stats.textContent='';msg.textContent='Ready to analyze.'};
+const reportBox=document.getElementById('reportBox'),mailStatus=document.getElementById('mailStatus'),sendReport=document.getElementById('sendReport');
+let reportKey='';
+function clearReport(){reportKey='';reportBox.hidden=true;mailStatus.textContent=''}
+sendReport.onclick=async()=>{
+ const ver=revision,token=reportKey;
+ if(!token)return;
+ reportKey='';sendReport.disabled=true;mailStatus.textContent='Sending…';
+ try{
+ const res=await fetch('https://ideal-spoon-6v779gjp4p7hx54g-8082.app.github.dev/owner-report',{method:'POST',credentials:'omit',redirect:'error',headers:{'Content-Type':'text/plain'},body:token,signal:AbortSignal.timeout(35000)});
+ const accepted=res.ok&&(await res.json()).accepted;
+ if(ver===revision)mailStatus.textContent=accepted?'Gmail accepted the report for the project owner.':res.status===429?'Email limit reached. Try a new preview later.':res.status===410?'Preview expired. Run a new live check.':'Email could not be confirmed.';
+ }catch{if(ver===revision)mailStatus.textContent='Email delivery unconfirmed.'}
+};
+
+f.oninput=()=>{revision++;clearReport();panel.hidden=true;out.textContent=stats.textContent='';msg.textContent='Ready to analyze.'};
 f.onsubmit=async e=>{
  e.preventDefault();
- panel.hidden=true;const rev=++revision,d=Object.fromEntries(new FormData(f));
+ clearReport();panel.hidden=true;const rev=++revision,d=Object.fromEntries(new FormData(f));
  for(const k of ['sales','qty','profit','discount'])d[k]=Number(d[k]);
  d.discount/=100;
  const fmt=x=>x.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
@@ -46,7 +60,7 @@ f.onsubmit=async e=>{
  const x=await resp.json();
  if(x.order_id!==d.order_id||x.action!=='Insert'||x.written!==false||x.status!=='preview')throw Error();
  if(rev===revision)msg.textContent='Live n8n preview confirmed · Row '+x.row_id+'\nNo database write.\n'+(x.subject?'FastAPI · '+x.subject:'FastAPI unavailable. Margin calculated locally.');
- if(rev===revision){if(x.insight){advice.textContent=x.insight;panel.hidden=false}else{msg.textContent+=' AI insight unavailable.'}}
+ if(rev===revision){if(x.mail_ticket){reportKey=x.mail_ticket;reportBox.hidden=false;sendReport.disabled=false}if(x.insight){advice.textContent=x.insight;panel.hidden=false}else{msg.textContent+=' AI insight unavailable.'}}
  }catch{if(rev===revision)msg.textContent='Live check unavailable. Showing browser calculations only.'}
  finally{clearTimeout(timer);live.disabled=false}
 };
