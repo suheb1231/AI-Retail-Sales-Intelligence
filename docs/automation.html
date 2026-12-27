@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Automation demo | Suheb Khan</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f0f4f8;color:#102c43;font:16px/1.55 system-ui,sans-serif}
+header{background:linear-gradient(115deg,#0c2138,#123552);color:white;padding:24px 0 38px}
+.wrap,main{width:min(92%,1080px);margin:auto}nav,footer,.row{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
+a{color:#00665e;font-weight:650;text-underline-offset:4px}header a{color:#75eed3;text-decoration:none}a:hover{text-decoration:underline}
+h1{font-size:clamp(32px,5vw,52px);line-height:1.1;letter-spacing:-.04em;margin:38px 0 12px}
+header p{color:#c7daec;max-width:710px;margin:0}small{font:bold 12px monospace;letter-spacing:.08em;text-transform:uppercase}
+section{background:white;border:1px solid #dce5ef;border-radius:16px;padding:clamp(16px,4vw,34px);margin:22px 0}
+h2{margin:4px 0 12px;letter-spacing:-.03em;line-height:1.25}main small{color:#007167}p{max-width:80ch;color:#425d73}
+img{display:block;width:100%;border-radius:10px;margin:20px 0}details img{max-width:760px;margin:auto}summary{cursor:pointer;font-weight:650;color:#00665e;padding:14px 0}
+button,.link{font:inherit;font-weight:650;border:1px solid #b9d0df;padding:10px 16px;border-radius:8px;background:white;cursor:pointer;color:#123552;text-decoration:none}
+button[aria-pressed=true],.link{background:#08685f;color:white;border-color:#08685f}
+.controls{display:flex;gap:8px;flex-wrap:wrap}.result{margin-top:16px;padding:18px;background:#eef9f6;border-left:4px solid #088979;border-radius:6px}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:14px;margin-bottom:0}
+ol{padding-left:23px}li{padding:6px 0}li::marker{color:#007167;font-weight:bold}footer{padding:4px 0 32px}
+</style></head><body>
+<header><div class="wrap"><nav><a href="index.html">← Sales dashboard</a><small>Suheb Khan / Retail intelligence</small></nav>
+<h1>From order to sales report</h1><p>Follow a test order into PostgreSQL, then see how a separate daily workflow checks sales and emails the team. This walkthrough uses recorded results. It sends no orders or emails.</p></div></header>
+<main><section><small>01 / Order intake</small><h2>Preview and save a phone order</h2>
+<p>Order <b>DEMO-2026-001</b> · West · 2 phones · $1,500 in sales · $300 profit</p>
+<img src="assets/order_ingestion.png" alt="The n8n webhook validates each order line before writing to PostgreSQL. Invalid orders and database errors return separate responses.">
+<p>Compare the two responses from the same order on 27 December 2026.</p>
+<div class="controls"><button aria-pressed="true">1. Preview</button><button aria-pressed="false">2. Save result</button></div>
+<div class="result" aria-live="polite"><strong id="note">Validation passed. The preview left the database unchanged.</strong><pre id="response"></pre></div>
+<details><summary>View the test request body</summary><pre id="request"></pre></details></section>
+<section><small>02 / Sales analytics</small><h2>How the daily email works</h2>
+<ol><li><b>Read sales.</b> A manual run or the 9 AM schedule starts a query against the Superstore sales view.</li>
+<li><b>Find new anomalies.</b> FastAPI analyzes the orders. PostgreSQL filters out order IDs already in the alert history.</li>
+<li><b>Draft the commentary.</b> Qwen 2.5 runs through Ollama and suggests what to investigate. In one run it suggested comparing bookcase margins across discount levels.</li>
+<li><b>Send the report.</b> Gmail accepted the test email. With zero new anomalies, n8n skipped the alert history update. When new anomalies exist, it records them after sending the report.</li></ol>
+<p>The sample email uses an earlier sales snapshot from 23 December. It predates the phone order above.</p>
+<a class="link" href="report.html">View sample email →</a></section>
+<section><small>03 / Failure alerts</small><h2>When a workflow fails</h2>
+<p>The n8n error trigger routes unhandled failures to an email alert. The order webhook also has its own database error response, so a handled error may follow a different path.</p>
+<img src="assets/failure_alerts.png" alt="Workflow failed trigger sends error details to an SMTP email node.">
+<details><summary>View the full system architecture</summary><img src="assets/architecture.png" alt="Order ingestion writes to PostgreSQL. Power BI reads sales separately from the scheduled n8n report."></details></section>
+<footer><a href="index.html">← Back to dashboard</a><a href="https://github.com/suheb1231/AI-Retail-Sales-Intelligence/tree/main/workflows/public">View n8n workflows ↗</a></footer></main>
+<script>
+const buttons=document.querySelectorAll('button');
+const order={row_id:990001,order_id:"DEMO-2026-001",order_date:"2026-12-27",region:"West",segment:"Consumer",category:"Technology",subcategory:"Phones",qty:2,sales:1500,profit:300,discount:0.1};
+function show(saved){
+buttons.forEach((b,i)=>b.setAttribute('aria-pressed',String(i===Number(saved))));
+document.getElementById('note').textContent=saved?'PostgreSQL stored row 990001. A separate SQL check confirmed it.':'Validation passed. The preview left the database unchanged.';
+document.getElementById('response').textContent=JSON.stringify({action:'insert',row_id:990001,status:saved?'saved':'preview',dry_run:!saved,written:saved,order_id:order.order_id},null,2);
+document.getElementById('request').textContent=JSON.stringify({...order,dry_run:!saved,update_existing:false},null,2);
+}
+buttons.forEach((b,i)=>b.onclick=()=>show(i===1));show(false);
+</script></body></html>
