@@ -1,0 +1,52 @@
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Try an order | Retail Intelligence</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#eef4f7;color:#123149;font:16px/1.5 system-ui}header{background:#0a263e;color:white;padding:32px 0 55px}main,header div{width:min(94%,930px);margin:auto}small{font:bold 12px monospace;color:#69e5cc;letter-spacing:1px}h1{margin:8px 0;font-size:32px}p{margin:8px 0}main{display:grid;grid-template-columns:1.55fr 1fr;gap:16px;position:relative;top:-28px}form,aside{background:white;border-radius:16px;padding:22px;box-shadow:0 4px 15px #1231490a}form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}label{font-size:14px;font-weight:600}input,select,button{display:block;width:100%;font:inherit;padding:10px;border:1px solid #c1d1df;border-radius:7px;background:white;color:inherit;margin-top:4px}button{background:#006d62;color:white;cursor:pointer;font-weight:bold;grid-column:1/-1}button:disabled{opacity:.65}aside{align-self:start}h2{margin:0 0 15px;font-size:20px}output{display:block;color:#007166;font-weight:700;font-size:26px}#status{white-space:pre-line;overflow-wrap:anywhere;border-top:1px solid #dde7ee;padding:16px 0}a{color:#08655f} @media(max-width:720px){main{grid-template-columns:1fr}form{padding:14px;gap:10px}h1{font-size:26px}}
+#stats{white-space:pre-line;line-height:1.9;font-variant-numeric:tabular-nums}output{overflow-wrap:anywhere}aside{min-width:0}button:hover{filter:brightness(1.15)}button:focus-visible{outline:3px solid #e7a235}form{align-self:start}@media(max-width:720px){main{display:flex;flex-direction:column}aside,form{width:100%}}</style>
+<header><div><small>SUPERSTORE / ORDER LAB</small><h1>Try a retail order</h1><p>Try sample figures. Calculate locally or check the order with n8n during a live session.</p></div></header>
+<main><form id="order">
+<label>Order ID<input name=order_id required pattern="DEMO-[A-Za-z0-9_\-]{1,30}"></label>
+<label>Order date<input name=order_date type=date required></label>
+<label>Region<select name=region><option>West<option>East<option>Central<option>South</select></label>
+<label>Segment<select name=segment><option>Consumer<option>Corporate<option>Home Office</select></label>
+<label>Category<select name=category></select></label><label>Subcategory<select name=subcategory></select></label>
+<label>Quantity<input name=qty type=number min=1 max=9999 value=2 required></label>
+<label>Discount (%)<input name=discount type=number min=0 max=100 step=.01 value=10 required></label>
+<label>Net sales<input name=sales type=number min=0 max=10000000 step=.01 value=1500 required></label>
+<label>Profit<input name=profit type=number min=-10000000 max=10000000 step=.01 value=300 required></label>
+
+<button>Analyze order →</button><button id="live" style="background:#143854">Check with live n8n</button><div style="grid-column:1/-1;font-size:13px">Live checks send sample values to the project server, which assigns a temporary order ID. Use fictional data only. No order is saved or email sent.</div></form>
+<aside aria-live=polite><h2>Order result</h2><output id=margin></output><div id=stats></div><p id=status>Use the sample values or enter your own. Keep the DEMO- prefix. Sales and profit are totals for the whole line.</p><a href="index.html" rel=noreferrer>View portfolio dashboard ↗</a><p><a href="automation.html">Explore the workflow →</a></p></aside></main>
+<script>
+const types={"Technology": ["Phones", "Accessories", "Copiers", "Machines"], "Furniture": ["Chairs", "Tables", "Bookcases", "Furnishings"], "Office Supplies": ["Paper", "Binders", "Storage", "Art", "Supplies", "Labels", "Envelopes", "Fasteners", "Appliances"]}, f=document.querySelector('form'), c=f.elements, msg=document.querySelector('#status'),btn=f.querySelector('button'),out=document.querySelector('#margin');
+c.order_date.value=new Date().toISOString().slice(0,10);c.order_id.value='DEMO-'+Math.floor(Math.random()*900000+100000);
+for(const k in types)c.category.add(new Option(k,k));
+c.category.onchange=()=>c.subcategory.replaceChildren(...types[c.category.value].map(x=>new Option(x,x)));c.category.onchange();
+
+const stats=document.getElementById('stats'),live=document.getElementById('live');
+let revision=0;
+f.oninput=()=>{revision++;out.textContent=stats.textContent='';msg.textContent='Ready to analyze.'};
+f.onsubmit=async e=>{
+ e.preventDefault();
+ const rev=++revision,d=Object.fromEntries(new FormData(f));
+ for(const k of ['sales','qty','profit','discount'])d[k]=Number(d[k]);
+ d.discount/=100;
+ const fmt=x=>x.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+ out.style.color=d.profit<0?'#aa3827':'#006759';
+ out.textContent=d.sales?'Margin '+(100*d.profit/d.sales).toFixed(2)+'%':'Margin unavailable at zero sales';
+ stats.textContent=d.order_id+' · '+d.region+' / '+d.subcategory+'\nNet sales  '+fmt(d.sales)+'\nProfit  '+fmt(d.profit)+'\nSales per unit  '+fmt(d.sales/d.qty)+'\n'+(d.profit<0?'Loss on this order. Review costs and discounts.':d.profit===0?'Break-even order.':'Profitable order.');
+ msg.textContent='Browser calculation only. No order sent.';
+ if(innerWidth<=720)document.querySelector('aside').scrollIntoView({block:'nearest'});
+ if(e.submitter!==live)return;
+ live.disabled=true;
+ msg.textContent='Browser result above. Checking n8n…';
+ const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),15000);
+ try{
+ const resp=await fetch('https://ideal-spoon-6v779gjp4p7hx54g-8082.app.github.dev/preview',{method:'POST',credentials:'omit',redirect:'error',headers:{'Content-Type':'text/plain'},body:JSON.stringify(d),signal:ctrl.signal});
+ if(!resp.ok)throw Error();
+ const x=await resp.json();
+ if(x.order_id!==d.order_id||x.action!=='Insert'||x.written!==false||x.status!=='preview')throw Error();
+ if(rev===revision)msg.textContent='Live n8n preview confirmed · Row '+x.row_id+'\nNo database write.\n'+(x.subject?'FastAPI · '+x.subject:'FastAPI unavailable. Margin calculated locally.');
+ }catch{if(rev===revision)msg.textContent='Live check unavailable. Showing browser calculations only.'}
+ finally{clearTimeout(timer);live.disabled=false}
+};
+</script></html>
